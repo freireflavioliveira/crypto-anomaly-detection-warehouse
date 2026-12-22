@@ -44,6 +44,7 @@ def main() -> None:
     spark = (SparkSession.builder.appName("klines-to-bronze")
              .config("spark.sql.session.timeZone", "UTC")
              .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
+             .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
              .getOrCreate())
 
     src = f"{DATA}/landing/binance/klines/symbol={args.symbol}/interval={args.interval}"
