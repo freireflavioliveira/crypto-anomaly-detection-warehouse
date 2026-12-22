@@ -238,3 +238,6 @@ dbt/logs/
 # Credenciais
 profiles.yml
 .env
+
+# Chaves privadas
+.secrets/

@@ -2,15 +2,18 @@ name: crypto-anomaly
 
 services:
   spark:
-    image: quay.io/jupyter/pyspark-notebook:latest
+    build: .
     container_name: crypto-spark
-    environment:
-      - JUPYTER_TOKEN=${JUPYTER_TOKEN}
     ports:
       - "8888:8888"   # Jupyter
       - "4040:4040"   # Spark UI
+    environment:
+      - JUPYTER_TOKEN=${JUPYTER_TOKEN}
+      - SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT}
+      - SNOWFLAKE_USER=${SNOWFLAKE_USER}
+      - SNOWFLAKE_PRIVATE_KEY_PATH=${SNOWFLAKE_PRIVATE_KEY_PATH}
     volumes:
       - ./data:/home/jovyan/work/data             # landing (leitura) e bronze (escrita)
       - ./notebooks:/home/jovyan/work/notebooks   # exploração no Jupyter
       - ./ingestion:/home/jovyan/work/ingestion   # jobs PySpark (spark-submit)
-
+      - ./.secrets:/home/jovyan/.secrets:ro       # chave do Snowflake (somente leitura)
