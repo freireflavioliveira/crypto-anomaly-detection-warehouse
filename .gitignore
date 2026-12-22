@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Dados: nunca vão para o Git
+data/landing/*
+data/bronze/*
+!data/**/.gitkeep
+
+# Jupyter
+.ipynb_checkpoints/
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+
+# Credenciais
+profiles.yml
+.env

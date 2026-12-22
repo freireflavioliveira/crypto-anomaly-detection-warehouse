@@ -1,0 +1,13 @@
+name: crypto-anomaly
+
+services:
+  spark:
+    image: quay.io/jupyter/pyspark-notebook:latest
+    container_name: crypto-spark
+    ports:
+      - "8888:8888"   # Jupyter
+      - "4040:4040"   # Spark UI
+    volumes:
+      - ./data:/home/jovyan/work/data             # landing (leitura) e bronze (escrita)
+      - ./notebooks:/home/jovyan/work/notebooks   # exploração no Jupyter
+      - ./ingestion:/home/jovyan/work/ingestion   # jobs PySpark (spark-submit)
