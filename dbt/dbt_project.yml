@@ -7,11 +7,26 @@ macro-paths: ["macros"]
 test-paths: ["tests"]
 snapshot-paths: ["snapshots"]
 
+on-run-start:
+  - "{{ validate_vars() }}"
+
+vars:
+  bucket_minutes: 5        # block size; must divide 1440
+  lookback_days: 30        # baseline window (D-N to D-1)
+  k_attention: 1.5         # attention zone starts at k * IQR
+  k_critical: 2.5          # critical zone starts at k * IQR
+  metric_floors:           # lower-limit floors (limit = max(calculated, floor))
+    trade_count:  {attention: 3, critical: 2}
+    quote_volume: {attention: 3, critical: 2}
+
 models:
   crypto_anomaly:
     staging:
       +materialized: view
       +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
     marts:
       +materialized: table
       +schema: marts
