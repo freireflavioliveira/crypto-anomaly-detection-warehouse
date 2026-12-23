@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: int_klines__buckets
+    description: "One row per symbol and time bucket (size set by var bucket_minutes)."
+    columns:
+      - name: bucket_start
+        data_tests:
+          - not_null
+      - name: minutes_in_bucket
+        data_tests:
+          - not_null
+
+  - name: int_metrics__long
+    description: "One row per symbol, bucket and metric (long format)."
+
+  - name: int_baseline__slot
+    description: "One row per symbol, metric, date and time of day: quartiles from the previous N days (D-N to D-1)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [symbol, metric_name, bucket_date, time_of_day]

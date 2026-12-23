@@ -1,0 +1,58 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: "One row per date present in the data."
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: dim_time_slot
+    description: "One row per time slot of the day (1440 / bucket_minutes rows)."
+    columns:
+      - name: time_of_day
+        data_tests: [unique, not_null]
+
+  - name: dim_metric
+    description: "One row per monitored metric."
+    columns:
+      - name: metric_name
+        data_tests: [unique, not_null]
+
+  - name: fct_metric_bands
+    description: >
+      One row per symbol, metric, date and time slot (grain): boxplot limits built from the
+      same time slot over the previous N days (D-N to D-1).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [symbol, metric_name, bucket_date, time_of_day]
+
+  - name: fct_metric_values
+    description: >
+      One row per symbol, metric and time bucket (grain): measured value and status
+      against the limits in fct_metric_bands.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [symbol, metric_name, bucket_start]
+    columns:
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['no_baseline', 'normal', 'attention_above', 'attention_below',
+                       'critical_above', 'critical_below']
+      - name: bucket_date
+        data_tests:
+          - relationships:
+              to: ref('dim_date')
+              field: date_day
+      - name: time_of_day
+        data_tests:
+          - relationships:
+              to: ref('dim_time_slot')
+              field: time_of_day
+      - name: metric_name
+        data_tests:
+          - relationships:
+              to: ref('dim_metric')
+              field: metric_name
