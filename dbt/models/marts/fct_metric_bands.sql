@@ -1,6 +1,7 @@
 with baseline as (
 
-    select * from {{ ref('int_baseline__slot') }}
+    -- Quartiles already smoothed along the time of day (see int_baseline__smoothed)
+    select * from {{ ref('int_baseline__smoothed') }}
 
 ),
 
@@ -21,6 +22,7 @@ select
     b.metric_name,
     b.bucket_date,
     b.time_of_day,
+    b.smoothing_method,
     b.baseline_days,
     b.baseline_days >= {{ var('lookback_days') }} as is_complete_baseline,
     b.q1,

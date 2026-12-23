@@ -19,3 +19,20 @@ models:
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [symbol, metric_name, bucket_date, time_of_day]
+
+  - name: int_baseline__smoothed
+    description: >
+      Same grain as int_baseline__slot, with Q1, median and Q3 smoothed along the time of day
+      (Python model running in Snowflake). Method and strength come from the dbt vars.
+    config:
+      smoothing_method: "{{ var('smoothing_method') }}"
+      smoothing_window: "{{ var('smoothing_window') }}"
+      lowess_frac: "{{ var('lowess_frac') }}"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [symbol, metric_name, bucket_date, time_of_day]
+    columns:
+      - name: smoothing_method
+        data_tests:
+          - accepted_values:
+              values: ['none', 'moving_average', 'gaussian', 'savgol', 'lowess']
