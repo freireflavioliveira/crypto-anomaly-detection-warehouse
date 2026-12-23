@@ -1,2 +1,5 @@
 snowflake-connector-python
 dbt-snowflake
+scipy
+statsmodels
+plotly

@@ -11,11 +11,14 @@ on-run-start:
   - "{{ validate_vars() }}"
 
 vars:
-  bucket_minutes: 5        # block size; must divide 1440
-  lookback_days: 30        # baseline window (D-N to D-1)
-  k_attention: 1.5         # attention zone starts at k * IQR
-  k_critical: 2.5          # critical zone starts at k * IQR
-  metric_floors:           # lower-limit floors (limit = max(calculated, floor))
+  bucket_minutes: 5          # block size; must divide 1440
+  lookback_days: 30          # baseline window (D-N to D-1)
+  k_attention: 1.5           # attention zone starts at k * IQR
+  k_critical: 2.5            # critical zone starts at k * IQR
+  smoothing_method: lowess   # none | moving_average | gaussian | savgol | lowess
+  smoothing_window: 6        # neighbours on each side (moving_average, gaussian, savgol)
+  lowess_frac: 0.10          # share of the day used by each local fit (lowess)
+  metric_floors:             # lower-limit floors (limit = max(calculated, floor))
     trade_count:  {attention: 3, critical: 2}
     quote_volume: {attention: 3, critical: 2}
 
