@@ -17,3 +17,4 @@ services:
       - ./notebooks:/home/jovyan/work/notebooks   # exploração no Jupyter
       - ./ingestion:/home/jovyan/work/ingestion   # jobs PySpark (spark-submit)
       - ./.secrets:/home/jovyan/.secrets:ro       # chave do Snowflake (somente leitura)
+      - ./dbt:/home/jovyan/work/dbt                 # projeto dbt
