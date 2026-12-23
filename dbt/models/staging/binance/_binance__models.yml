@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: stg_binance__klines
+    description: "One row per symbol, interval and minute (grain). Cleaned and deduplicated Binance klines."
+    columns:
+      - name: kline_id
+        description: "Surrogate key: symbol + interval + open_time."
+        data_tests:
+          - unique
+          - not_null
+      - name: open_time
+        data_tests:
+          - not_null
+      - name: interval_code
+        data_tests:
+          - accepted_values:
+              values: ['1m']
+      - name: trade_count
+        data_tests:
+          - not_null

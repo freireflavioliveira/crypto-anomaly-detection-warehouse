@@ -1,0 +1,17 @@
+name: crypto_anomaly
+version: "1.0.0"
+profile: crypto_anomaly
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+snapshot-paths: ["snapshots"]
+
+models:
+  crypto_anomaly:
+    staging:
+      +materialized: view
+      +schema: staging
+    marts:
+      +materialized: table
+      +schema: marts
