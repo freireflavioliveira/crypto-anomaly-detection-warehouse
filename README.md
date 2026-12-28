@@ -9,6 +9,90 @@ dbt models and tests, and statistical anomaly detection with smoothed boxplot (I
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
 
+![Pipeline architecture](docs/images/architecture.png)
+
+---
+
+## What it does
+
+- **Ingests** four months of BTC/USDT 1-minute candles (175,680 rows) from Binance public data, verifying every file
+- **Lands** the data in layers: raw files → typed Parquet (bronze) → Snowflake → dbt staging, intermediate and marts
+- **Learns the daily rhythm** of each metric by comparing every 5-minute bucket with the same time slot over the
+  previous 30 days
+- **Flags spikes and drops** in two severity levels (attention and critical), above and below the normal band
+- **Delivers a star schema** ready for BI, with tests at every layer and every rule exposed as a parameter
+
+## How it works
+
+Each step can be re-run safely: it replaces its own output instead of appending to it.
+
+<table>
+<tr>
+<td width="25%" valign="top">
+
+**1 · Landing**<br/>
+<sub>Python</sub>
+
+Downloads one file per month and checks it against Binance's SHA-256 checksum.
+</td>
+<td width="25%" valign="top">
+
+**2 · Bronze**<br/>
+<sub>PySpark in Docker</sub>
+
+Explicit schema, exact decimals, lineage columns, Parquet partitioned by month.
+</td>
+<td width="25%" valign="top">
+
+**3 · Raw**<br/>
+<sub>Snowflake connector</sub>
+
+Replaces one month at a time inside a transaction, as a key-pair service user.
+</td>
+<td width="25%" valign="top">
+
+**4 · Staging**<br/>
+<sub>dbt</sub>
+
+Renames columns, builds a surrogate key and removes duplicates.
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**5 · Intermediate**<br/>
+<sub>dbt SQL + Python model</sub>
+
+5-minute buckets, same-slot baseline (D-N to D-1), quartiles smoothed in Snowflake.
+</td>
+<td valign="top">
+
+**6 · Marts**<br/>
+<sub>dbt</sub>
+
+Star schema: limits per time slot, measured values and status.
+</td>
+<td valign="top">
+
+**7 · Calibration**<br/>
+<sub>Jupyter · pandas · Plotly</sub>
+
+Tests parameters in seconds and checks that it agrees with dbt.
+</td>
+<td valign="top">
+
+**8 · BI**<br/>
+<sub>Power BI (roadmap)</sub>
+
+Bands and measured values on one chart, plus an alert list.
+</td>
+</tr>
+</table>
+
+➡️ **Step-by-step execution flow, with inputs, outputs and commands: [docs/pipeline-flow.md](docs/pipeline-flow.md)**
+
+### Example output
+
 ![Monitoring example: trade count on 2026-11-30](docs/images/monitoring_example.png)
 
 *Trade count of BTC/USDT on 2026-11-30, in 5-minute buckets. Green: normal zone. Amber: attention zones.
@@ -19,7 +103,7 @@ Beyond the red dashed lines: critical zones. Each time slot is compared with the
 ## Contents
 
 - [Why this project](#why-this-project)
-- [Architecture](#architecture)
+- [Stack and repository structure](#stack-and-repository-structure)
 - [Data source and profiling](#data-source-and-profiling)
 - [Pipeline layers](#pipeline-layers)
 - [Anomaly detection method](#anomaly-detection-method)
@@ -43,19 +127,7 @@ schema ready for BI tools.
 Crypto market data was chosen because it is public, minute-level and full of real events. The same pipeline applies
 to any time-stamped business metric.
 
-## Architecture
-
-```mermaid
-flowchart LR
-    A[Binance public data<br/>monthly 1m klines] -->|download + SHA-256 check| B[Landing<br/>zip + csv]
-    B -->|PySpark: schema,<br/>lineage columns| C[Bronze<br/>Parquet by month]
-    C -->|PUT + COPY INTO<br/>key-pair service user| D[(Snowflake RAW)]
-    D --> E[dbt staging<br/>clean + dedupe]
-    E --> F[dbt intermediate<br/>buckets, baseline,<br/>smoothing in Python]
-    F --> G[dbt marts<br/>star schema]
-    G --> H[Calibration notebook<br/>Plotly charts]
-    G -.-> I[Power BI dashboard<br/>roadmap]
-```
+## Stack and repository structure
 
 | Layer | Tool | Output |
 |---|---|---|
@@ -86,7 +158,9 @@ flowchart LR
 ├── notebooks/
 │   ├── 01_explore_klines.ipynb   # source profiling
 │   └── 02_calibrate_anomaly_params.ipynb  # calibration sandbox
-└── docs/images/
+├── docs/
+│   ├── pipeline-flow.md          # step-by-step execution flow
+│   └── images/
 ```
 
 ## Data source and profiling
@@ -105,31 +179,7 @@ base volume, quote volume (USDT), number of trades and taker-buy volume.
 
 ## Pipeline layers
 
-**Landing** (`download_klines.py`): downloads one file per month, verifies it against Binance's published SHA-256
-checksum, writes atomically (`.part` file renamed only when complete) and skips files already verified, so re-runs
-are safe.
-
-**Bronze** (`klines_to_bronze.py`, PySpark): explicit schema with `FAILFAST` parsing (bad rows stop the job instead
-of becoming nulls), `Decimal(38,8)` for prices and volumes, millisecond/microsecond timestamp handling, lineage
-columns (`_source_file`, `_ingested_at`) and dynamic partition overwrite by month, so reprocessing a month never
-touches the others.
-
-**Raw** (`load_bronze_to_snowflake.py`): uploads each month to an internal stage (`PUT`) and replaces that month in
-the table with `DELETE` + `COPY INTO` inside one transaction. The session timezone is forced to UTC. The loader
-authenticates as a **service user with key-pair authentication** and the `LOADER` role.
-
-**dbt**:
-
-| Layer | Models | What happens |
-|---|---|---|
-| Staging | `stg_binance__klines` | Renaming, surrogate key, deduplication with `QUALIFY ROW_NUMBER()` |
-| Intermediate | `int_klines__buckets` | Minutes grouped into buckets of `bucket_minutes` with `TIME_SLICE` |
-| | `int_metrics__long` | One row per bucket and metric, so one detection logic serves every metric |
-| | `int_baseline__slot` | Q1, median and Q3 of the same time slot over the previous N days |
-| | `int_baseline__smoothed` | **Python model** running in Snowflake: quartiles smoothed along the day |
-| Marts | `fct_metric_bands`, `fct_metric_values`, dimensions | Limits, measured values and status |
-
-dbt connects with the `TRANSFORMER` role, which can read `RAW` but never modify it.
+The full step-by-step description of every layer is in [docs/pipeline-flow.md](docs/pipeline-flow.md).
 
 ## Anomaly detection method
 
@@ -290,6 +340,7 @@ Every step is idempotent: running it again replaces the same months instead of d
 - [ ] Per-metric parameters (window, k, smoothing), chosen with the calibration notebook
 - [ ] Weekday-aware baseline as an option, compared per metric
 - [ ] Group consecutive critical buckets into **incidents** (start, end, peak)
+- [ ] **Alert notifications** to Slack or email when a value crosses the critical limits
 - [ ] Incremental models (`merge` with a lookback window) and orchestration (Airflow or Prefect)
 - [ ] Incremental ingestion from the Binance REST API (pagination, retries with backoff)
 - [ ] CI with GitHub Actions (`dbt build` on changed models, slim CI)
